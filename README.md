@@ -1,18 +1,38 @@
 # NVDA add-ons
 
-Add-ons for the [NVDA screen reader](https://www.nvaccess.org/). Each one has its own folder here.
+Add-ons for the [NVDA screen reader](https://www.nvaccess.org/). Each one has its own folder here. All of them are tested with NVDA 2026.3.
 
 ## Braille dictionary
 
 NVDA's speech dictionary, but for the braille display. Entries replace text with other text or with exact braille dots. Speech is not changed.
 
-- [Download version 0.1.0](https://github.com/mcourcel/nvda-addons/releases/download/braille-dictionary-0.1.0/brailleDictionary-0.1.0.nvda-addon)
-- [How to use it](braille-dictionary/README.md)
-- Needs NVDA 2026.3
+- [Download Braille dictionary 0.1.0](https://github.com/mcourcel/nvda-addons/releases/download/braille-dictionary-0.1.0/brailleDictionary-0.1.0.nvda-addon)
+- [How to use Braille dictionary](braille-dictionary/README.md)
+
+## Braille emoji names
+
+Shows emojis in braille by name, such as "hot beverage", instead of codes. Uses the same names NVDA speaks.
+
+- [Download Braille emoji names 0.1.0](https://github.com/mcourcel/nvda-addons/releases/download/braille-emoji-0.1.0/brailleEmojiNames-0.1.0.nvda-addon)
+- [How to use Braille emoji names](braille-emoji/README.md)
+
+## NVDA cursor
+
+Reviews the whole window as lines of text, with the mouse following along, in the style of the JAWS cursor. Made for the desktop keyboard layout.
+
+- [Download NVDA cursor 0.2.0](https://github.com/mcourcel/nvda-addons/releases/download/nvda-cursor-0.2.0/nvdaCursor-0.2.0.nvda-addon)
+- [How to use NVDA cursor](nvda-cursor/README.md)
+
+## Label Guess
+
+Speaks the nearby text for web form controls that have no label, like JAWS does.
+
+- [Download Label Guess 0.1.2](https://github.com/mcourcel/nvda-addons/releases/download/label-guess-0.1.2/labelGuess-0.1.2.nvda-addon)
+- [How to use Label Guess](label-guess/README.md)
 
 ## Installing
 
-Download the add-on, open the file, and let NVDA restart.
+Download an add-on, open the file, and let NVDA restart.
 
 ## License
 

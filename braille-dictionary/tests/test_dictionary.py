@@ -17,7 +17,7 @@ frame = wx.Frame(None); frame.preferencesMenu = wx.Menu()
 gui.mainFrame = types.SimpleNamespace(sysTrayIcon=frame)
 G = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "addon", "globalPlugins")
 sys.path.insert(0, G)
-EMOJI = os.path.join(G, "..", "..", "..", "..", "nvda-braille-emoji", "addon", "globalPlugins")
+EMOJI = os.path.join(G, "..", "..", "..", "braille-emoji", "addon", "globalPlugins")
 plain = Region.update
 import brailleDictionary as B
 from brailleDictionary import engine
@@ -117,7 +117,7 @@ config.conf["brailleDictionary"]["inEditFields"] = False
 globalVars.speechDictionaryProcessing = False; assert region("cat ").brailleCells == cells("cat ")
 globalVars.speechDictionaryProcessing = True
 print("places ok")
-# With the emoji add-on, in this load order (optional, only if it is next to this repository)
+# With the emoji add-on, in this load order (optional)
 if os.path.isdir(EMOJI):
 	sys.path.insert(0, EMOJI)
 	import brailleEmojiNames
