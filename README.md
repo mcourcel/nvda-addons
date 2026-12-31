@@ -30,6 +30,13 @@ Speaks the nearby text for web form controls that have no label, like JAWS does.
 - [Download Label Guess 0.1.2](https://github.com/mcourcel/nvda-addons/releases/download/label-guess-0.1.2/labelGuess-0.1.2.nvda-addon)
 - [How to use Label Guess](label-guess/README.md)
 
+## Shortcut Finder
+
+Press a keyboard shortcut and go straight to the command that uses it in the Input Gestures dialog, to change or remove it.
+
+- [Download Shortcut Finder 1.0](https://github.com/mcourcel/nvda-addons/releases/download/shortcut-finder-1.0/shortcutFinder-1.0.nvda-addon)
+- [How to use Shortcut Finder](shortcut-finder/README.md)
+
 ## Installing
 
 Download an add-on, open the file, and let NVDA restart.
