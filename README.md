@@ -32,9 +32,9 @@ Speaks the nearby text for web form controls that have no label, like JAWS does.
 
 ## Shortcut Finder
 
-Press a keyboard shortcut and go straight to the command that uses it in the Input Gestures dialog, to change or remove it.
+Press a keyboard shortcut and go straight to the command that uses it, in any program, in the Input Gestures dialog, to change or remove it.
 
-- [Download Shortcut Finder 1.0](https://github.com/mcourcel/nvda-addons/releases/download/shortcut-finder-1.0/shortcutFinder-1.0.nvda-addon)
+- [Download Shortcut Finder 1.1](https://github.com/mcourcel/nvda-addons/releases/download/shortcut-finder-1.1/shortcutFinder-1.1.nvda-addon)
 - [How to use Shortcut Finder](shortcut-finder/README.md)
 
 ## Installing

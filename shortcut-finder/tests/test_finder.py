@@ -1,154 +1,150 @@
-"""Runs the add-on against NVDA's real inputGestures.py and inputCore classes, with the rest stubbed.
-Usage: python test_finder.py <folder holding inputGestures.py and inputCore.py from the NVDA source>
-No window is shown and the focus is never taken."""
-import builtins, contextlib, enum, importlib.util, os, re, sys, types, weakref
-from unittest.mock import MagicMock
-import wx
-src = sys.argv[1]
-here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-app = wx.App(); keepAlive = wx.Frame(None)
+"""Tests the add-on with the installed NVDA's own dialog and commands, without starting NVDA.
+Nothing is shown, the focus is not taken, and nothing is saved.
+python tests/test_finder.py [addon folder ...]  also loads the program support of those add-ons."""
+import sys
+addonFolders = sys.argv[1:]
+from nvda_env import *
+import importlib.util
+from types import SimpleNamespace as NS
 wx.Window.SetFocus = lambda self: None
-builtins._ = lambda s: s
-builtins.pgettext = lambda c, s: s
-builtins.ngettext = lambda a, b, n: a if n == 1 else b
+wx.Window.Raise = lambda self: None
+wx.Dialog.Show = lambda self, show=True: True
+keepAlive = wx.Frame(None)
+import addonHandler, appModules, appModuleHandler, vision, globalPluginHandler, globalCommands, keyboardHandler, baseObject
+from scriptHandler import script
+import gui, gui.settingsDialogs
+from gui.inputGestures import InputGesturesDialog
 
-def mod(name, **kw):
-	m = types.ModuleType(name); m.__dict__.update(kw); sys.modules[name] = m; return m
-def load(name, path, package=None):
-	spec = importlib.util.spec_from_file_location(name, path); m = importlib.util.module_from_spec(spec)
-	sys.modules[name] = m; spec.loader.exec_module(m); return m
+addons = {}
+def getCodeAddon(obj=None, frameDist=1):
+    file = (getattr(obj, "__file__", None) or "") if obj else sys._getframe(1).f_code.co_filename
+    for folder, addon in addons.items():
+        if os.path.normcase(file).startswith(os.path.normcase(folder)): return addon
+    raise addonHandler.AddonError("not an add-on")
+addonHandler.getCodeAddon = getCodeAddon
+addonHandler.initTranslation = lambda: None
+fake = tempfile.mkdtemp()
+pathlib.Path(fake, "fakeprogram.py").write_text('''
+import appModuleHandler
+from scriptHandler import script
+class AppModule(appModuleHandler.AppModule):
+    @script(description="Fake folders", category="Fake", gesture="kb:alt+v")
+    def script_folders(self, gesture): raise AssertionError("a command ran")
+    @script(gesture="kb:alt+j")
+    def script_hidden(self, gesture): raise AssertionError("a command ran")
+    @script(description="Fake title", gesture="kb:NVDA+t")
+    def script_title(self, gesture): raise AssertionError("a command ran")
+''')
+addons[fake] = NS(path=fake, manifest={"summary": "Fake Add-on"})
+appModules.__path__.insert(0, fake)
+for folder in addonFolders:
+    addons[folder] = NS(path=folder, manifest={"summary": os.path.basename(folder)})
+    appModules.__path__.insert(0, os.path.join(folder, "appModules"))
 
-# Take the real gesture classes out of inputCore.py without importing all of NVDA.
-text = open(os.path.join(src, "inputCore.py"), encoding="utf8").read()
-def cut(start, end): return text[text.index(start):text.index(end, text.index(start))]
-ic = mod("inputCore")
-braille = mod("braille", handler=types.SimpleNamespace(display=types.SimpleNamespace(gestureMap=None)))
-vision = mod("vision", handler=types.SimpleNamespace(getActiveProviderInstances=lambda: []))
-class ScriptableObject:
-	def __init_subclass__(cls):
-		for n, f in cls.__dict__.items():
-			if n.startswith('script_'): f.__name__ = n
-	def __init__(self): self._gestureMap = {}
-	def bind(self, g, name): self._gestureMap[ic.normalizeGestureIdentifier(g)] = getattr(type(self), "script_" + name)
-log = MagicMock()
-def fail(*a, **k): raise
-log.exception = fail
-ic.__dict__.update(InputGesture=object, log=log, sys=sys, baseObject=types.SimpleNamespace(ScriptableObject=ScriptableObject), Any=object,
-	SCRCAT_KBEMU="Emulated system keyboard keys", SCRCAT_MISC="Miscellaneous",
-	getDisplayTextForGestureIdentifier=lambda g: ("all layouts", g.split(":")[1]))
-g = cut("	def add(\n", "	def load(") + cut("	def getScriptsForGesture", "	def export")
-exec("from __future__ import annotations\nclass GlobalGestureMap:\n	def __init__(self): self._map = {}; self.saved = 0\n	def save(self): self.saved += 1\n" + g, ic.__dict__)
-exec("from __future__ import annotations\n" + cut("class _AllGestureMappingsRetriever", "\n#: Maps registered"), ic.__dict__)
-class Manager:
-	_captureFunc = None
-	def __init__(self): self.userGestureMap = ic.GlobalGestureMap(); self.localeGestureMap = ic.GlobalGestureMap()
-	def getAllGestureMappings(self, obj=None, ancestors=None):
-		return ic._AllGestureMappingsRetriever(obj or focus, ancestors or []).results
-ic.manager = Manager()
-
-# Things that have shortcuts.
-def cmd(doc, cat=None):
-	def f(self, gesture): raise AssertionError("a command ran")
-	f.__doc__ = doc
-	if cat: f.category = cat
-	return f
-class AppModule(ScriptableObject):
-	appName = "thunderbird"
-	script_sharedAltV = cmd("Folders: displays the menu of unread inbox folders", "Thunderbird+")
-	script_sharedAltC = cmd("Folders: displays the accounts menu", "Thunderbird+")
-	script_hidden = cmd(None)
-class Commands(ScriptableObject):
-	script_other = cmd("Another alt+v command", "System")
-	script_core = cmd(None)
-	for i in range(30): locals()[f"script_x{i}"] = cmd(f"Filler {i}", f"Cat {i % 5}")
-	del i
-mod("appModules"); AppModule.__module__ = "appModules.thunderbird"; mod("appModules.thunderbird", AppModule=AppModule)
-Commands.__module__ = "globalCommands"
-tb, gc = AppModule(), Commands()
-tb.bind("kb:alt+v", "sharedAltV"); tb.bind("kb:alt+c", "sharedAltC"); tb.bind("kb:alt+h", "hidden")
-gc.bind("kb:alt+v", "other"); gc.bind("kb:downArrow", "core")
-mod("globalCommands", commands=gc, configProfileActivationCommands=ScriptableObject(), Commands=Commands)
-focus = types.SimpleNamespace(appModule=tb, treeInterceptor=None, _gestureMap={})
-mod("api", getFocusObject=lambda: focus, getFocusAncestors=lambda: [])
-class GP(ScriptableObject):
-	def terminate(self): pass
-gph = mod("globalPluginHandler", GlobalPlugin=GP, runningPlugins=set())
-
-said, answers, asked = [], [], []
-def ask(text, title, style):
-	asked.append(text); return answers.pop(0)
-class SettingsDialog(wx.Dialog):
-	_instances = weakref.WeakKeyDictionary()
-	class DialogState(enum.IntEnum): CREATED = 0; DESTROYED = 1
-	def __init__(self, parent, resizeable=False):
-		super().__init__(None); SettingsDialog._instances[self] = 0
-		s = wx.BoxSizer(); self.makeSettings(s); self.SetSizer(s); self.postInit()
-	def onOk(self, evt): SettingsDialog._instances[self] = 1
-class BH:
-	def __init__(self, o): self.sizer = wx.BoxSizer(o)
-	def addButton(self, parent, label): b = wx.Button(parent, label=label); self.sizer.Add(b); return b
-@contextlib.contextmanager
-def autoThaw(w):
-	w.Freeze(); yield; w.Thaw()
-class Block:
-	Context = types.SimpleNamespace(MODAL_DIALOG_OPEN=1, SECURE_MODE=2)
-	@staticmethod
-	def when(*a): return lambda f: f
-mainFrame = types.SimpleNamespace(prevFocus=None, prevFocusAncestors=None)
+import languageHandler; languageHandler.getLanguage = lambda: "en"
+import UIAHandler; UIAHandler.handler = MagicMock()
+inputCore.initialize()
+speech.speech._speechState = speech.speech.SpeechState()
+manager = inputCore.manager
+saves = []
+manager.userGestureMap = inputCore.GlobalGestureMap(); manager.userGestureMap.save = lambda: saves.append(1)
+manager.localeGestureMap = inputCore.GlobalGestureMap()
+braille.handler = NS(display=None)
+vision.handler = NS(getActiveProviderInstances=lambda: [])
+class Focus(baseObject.ScriptableObject):
+    processID = 1; treeInterceptor = None; appModule = None; sleepMode = False
+focus = Focus()
+api.getFocusObject = lambda: focus
+api.getFocusAncestors = lambda: []
+said, asked, answers = [], [], []
+ui.message = lambda text, *a, **k: said.append(text)
+gui.messageBox = lambda text, *a, **k: (asked.append(text), answers.pop(0))[1]
+frame = NS(prevFocus=None, prevFocusAncestors=None)
 def popup(cls):
-	mainFrame.prevFocus, mainFrame.prevFocusAncestors = focus, []; cls(None); mainFrame.prevFocus = None
-mainFrame.popupSettingsDialog = popup
-gui = mod("gui", mainFrame=mainFrame, messageBox=ask, blockAction=Block); gui.__path__ = []
-gui.guiHelper = mod("gui.guiHelper", autoThaw=autoThaw, ButtonHelper=BH, SPACE_BETWEEN_ASSOCIATED_CONTROL_HORIZONTAL=5, SPACE_BETWEEN_ASSOCIATED_CONTROL_VERTICAL=5)
-mod("gui.settingsDialogs", SettingsDialog=SettingsDialog)
-mod("logHandler", log=log); mod("keyboardHandler"); mod("keyLabels"); mod("ui", message=said.append)
-mod("scriptHandler", script=lambda description, gesture: lambda f: f)
-addons = {"appModules.thunderbird": "ThunderbirdPlus"}
-def getCodeAddon(m): return types.SimpleNamespace(manifest={"summary": addons[m.__name__]})
-mod("addonHandler", getCodeAddon=getCodeAddon)
-load("gui.inputGestures", os.path.join(src, "inputGestures.py"))
-sf = load("shortcutFinder", os.path.join(here, "addon", "globalPlugins", "shortcutFinder.py"))
+    frame.prevFocus, frame.prevFocusAncestors = focus, []
+    cls(None)
+    frame.prevFocus = None
+frame.popupSettingsDialog = popup
+gui.mainFrame = frame
+def failed(*a, **k): traceback.print_exc(); os._exit(1)
+logHandler.log.exception = failed
+def warning(text, *a, **k):
+    if "Shortcut Finder" in text: print(text); traceback.print_exc(limit=-3, file=sys.stdout)
+logHandler.log.debugWarning = warning
 
-class G:
-	isModifier = False
-	def __init__(self, name, func=None):
-		self.displayName = name; self.script = func
-		n = ic.normalizeGestureIdentifier("kb:" + name); self.normalizedIdentifiers = ["kb(desktop)" + n[2:], n]
-def pump(ms=700):
-	wx.CallLater(ms, app.ExitMainLoop); app.MainLoop()
+spec = importlib.util.spec_from_file_location("globalPlugins.shortcutFinder", here.parent / "addon/globalPlugins/shortcutFinder.py")
+sf = importlib.util.module_from_spec(spec); sys.modules[spec.name] = sf; spec.loader.exec_module(sf)
+plugin = sf.GlobalPlugin()
+globalPluginHandler.runningPlugins = {plugin}
 app.SetExitOnFrameDelete(False)
-p = sf.GlobalPlugin()
-def press(name, func=None):
-	said.clear(); asked.clear()
-	p.script_findShortcut(None)
-	mg = G("alt"); mg.isModifier = True
-	assert ic.manager._captureFunc(mg) is False
-	own = G("NVDA+alt+g", p.script_findShortcut)
-	assert ic.manager._captureFunc(own) is False and ic.manager._captureFunc, "held key ignored"
-	assert ic.manager._captureFunc(G(name, func)) is False
-	pump(); assert ic.manager._captureFunc is None
-	return said[1:]
-def leaf(d): return d.tree.GetItemText(d.tree.GetSelection())
 
-r = press("alt+v", tb.script_sharedAltV); d = sf.findOpenDialog(); print(r)
-assert "unread inbox" in r[0] and "1 other command uses" in r[0] and leaf(d) == "alt+v (all layouts)"
-assert d.removeButton.Enabled
-r = press("alt+c"); print("dialog open:", r); assert "accounts menu" in r[0]
-r = press("alt+q"); print("dialog open:", r); assert "No command in this list" in r[0]
-press("alt+v"); 
-assert len(d.gesturesVM.filteredGestures) == 2
-row = next(i for i, c in enumerate(d.gesturesVM.filteredGestures) if c.displayName == "Thunderbird+")
-d.tree.SelectItem(d.tree.GetItemByIndex((row, 0, 0))); assert leaf(d) == "alt+v (all layouts)"
-d.onRemove(None); d.onOk(None); d.Destroy(); d = None
-print("map after Remove + OK:", ic.manager.userGestureMap._map)
-assert ic.manager.userGestureMap._map["kb:alt+v"] == [("appModules.thunderbird", "AppModule", None)]
-assert not sf.findOpenDialog()
-gc._gestureMap.pop("kb:alt+v"); answers[:] = [wx.YES]
-r = press("alt+v"); print("restore:", asked); assert asked and not ic.manager.userGestureMap._map["kb:alt+v"]
+def press(keys, func=None, wait=900):
+    said.clear(); asked.clear()
+    plugin.script_findShortcut(None)
+    ids = [inputCore.normalizeGestureIdentifier(p + keys) for p in ("kb(desktop):", "kb:")]
+    assert manager._captureFunc(NS(isModifier=True)) is False
+    assert manager._captureFunc(NS(isModifier=False, script=plugin.script_findShortcut)) is False and manager._captureFunc
+    assert manager._captureFunc(NS(isModifier=False, script=func, normalizedIdentifiers=ids, displayName=keys)) is False
+    wx.CallLater(wait, app.ExitMainLoop); app.MainLoop()
+    assert manager._captureFunc is None
+    dialog = sf.findOpenDialog()
+    print(f"{keys}: {asked + said[1:]}")
+    return dialog, " ".join(asked + said[1:])
+def close(dialog, ok=False):
+    (dialog.onOk if ok else dialog.onCancel)(None); dialog.Destroy()
+    del dialog
+    for d in list(gui.settingsDialogs.SettingsDialog._instances): gui.settingsDialogs.SettingsDialog._instances.pop(d, None)
+def leaf(d): return d.tree.GetItemText(d.tree.GetSelection())
+def row(d): return d.tree.getSelectedItemData()
+
+# A program that isn't running, found from another one.
+# The first search loads everything.
+d, text = press("alt+v", wait=4000)
+assert "Not used here" in text and "in " in row(d)[0].displayName and "alt+v" in leaf(d) and d.removeButton.Enabled
+import appModules.fakeprogram as fp
+names = [(c.displayName, s.displayName) for c in d.gesturesVM.filteredGestures for s in c.scripts]
+print("   ", names)
+assert ("Fake, in fakeprogram", "Fake folders") in names
+if any("thunderbirdPlusG5" in f for f in addonFolders):
+    assert any("thunderbird" in c and "unread inbox" in n for c, n in names), "the real Thunderbird add-on"
+i = [c.displayName for c in d.gesturesVM.filteredGestures].index("Fake, in fakeprogram")
+d.tree.SelectItem(d.tree.GetItemByIndex((i, 0, 0)))
+d.onRemove(None)
+# Search again before OK: the removed one must not come back.
+said.clear(); d2, text = press("alt+v"); assert "Fake folders" not in text and sf.findOpenDialog() is d
+close(d, ok=True)
+expected = [("appModules.fakeprogram", "AppModule", None)]
+assert manager.userGestureMap._map["kb:alt+v"] == expected and saves
+program = object.__new__(fp.AppModule); baseObject.ScriptableObject.__init__(program)
+program.appName = "fakeprogram"
+
+# Back in that program, the removed shortcut can be restored.
+focus.appModule = program
+if hasattr(fp.AppModule, "terminate"): fp.AppModule.terminate = lambda self: None
 answers[:] = [wx.YES]
-r = press("alt+h", tb.script_hidden); print("hidden:", asked); assert ("appModules.thunderbird", "AppModule", None) in ic.manager.userGestureMap._map["kb:alt+h"]
-r = press("downArrow", gc.script_core); print(r); assert "built into NVDA" in r[0]
-r = press("alt+q"); print(r); assert "in thunderbird" in r[0]
-r = press("escape"); print(r); assert r == ["Cancelled"]
-print("ALL PASSED")
-sys.stdout.flush(); os._exit(0)
+d, text = press("alt+v"); assert "removed from: Fake Add-on" in text and not manager.userGestureMap._map["kb:alt+v"]
+# The command that runs comes first, with the others after it.
+d, text = press("NVDA+t", program.script_title)
+assert text.startswith("NVDA+t: Fake title") and "1 other command uses it here" in text; close(d)
+focus.appModule = None
+d, text = press("NVDA+t", globalCommands.commands.script_title)
+assert "Reports the title" in text and "elsewhere" in text; close(d)
+# A command with no description, in an add-on.
+d, text = press("alt+j"); assert "hidden (the add-on gives no description)" in text
+d.onRemove(None); close(d, ok=True)
+assert manager.userGestureMap._map["kb:alt+j"] == expected
+answers[:] = [wx.YES]
+d, text = press("alt+j"); assert "in any program, because it was removed" in text and not manager.userGestureMap._map["kb:alt+j"]
+# Browse mode, from outside it.
+d, text = press("h"); assert "moves to the next heading" in text; close(d)
+# NVDA's own unnamed commands, and nothing at all.
+from editableText import EditableText
+d, text = press("downArrow", EditableText().script_caret_moveByLine); assert "built into NVDA" in text and not d
+d, text = press("control+alt+shift+f11"); assert "in any program" in text and not d
+d, text = press("escape"); assert text == "Cancelled"
+# Every shortcut NVDA has must give a list without an error.
+keys = {inputCore.normalizeGestureIdentifier(g) for c in sf.allClasses() for g in (c.__dict__.get(f"_{c.__name__}__gestures") or {})}
+d = InputGesturesDialog(None); t = time.time(); shown = 0
+for key in keys: shown += bool(sf.showMatches(d, [key], sf.findEverywhere([key])))
+print(f"{len(keys)} shortcuts searched, {shown} with commands to show, {(time.time() - t) / len(keys) * 1000:.0f} ms each")
+print("ALL PASSED"); sys.stdout.flush(); os._exit(0)
