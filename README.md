@@ -2,6 +2,13 @@
 
 Add-ons for the [NVDA screen reader](https://www.nvaccess.org/). Each one has its own folder here. All of them are tested with NVDA 2026.3.
 
+## Add-on Help List
+
+Lists the help files of all your installed add-ons. Press Enter on one to read it.
+
+- [Download Add-on Help List 1.0](https://github.com/mcourcel/nvda-addons/releases/download/addon-help-list-1.0/addonHelpList-1.0.nvda-addon)
+- [How to use Add-on Help List](addon-help-list/README.md)
+
 ## Braille dictionary
 
 NVDA's speech dictionary, but for the braille display. Entries replace text with other text or with exact braille dots. Speech is not changed.
