@@ -30,6 +30,13 @@ Reviews the whole window as lines of text, with the mouse following along, in th
 - [Download NVDA cursor 0.2.0](https://github.com/mcourcel/nvda-addons/releases/download/nvda-cursor-0.2.0/nvdaCursor-0.2.0.nvda-addon)
 - [How to use NVDA cursor](nvda-cursor/README.md)
 
+## Claude Image Describer
+
+Press a shortcut on a picture in File Explorer or on a web page to hear Claude describe it. Needs Claude Code, signed in to your own account.
+
+- [Download Claude Image Describer 1.2](https://github.com/mcourcel/nvda-addons/releases/download/image-describer-1.2/imageDescriber-1.2.nvda-addon)
+- [How to use Claude Image Describer](image-describer/README.md)
+
 ## Label Guess
 
 Speaks the nearby text for web form controls that have no label, like JAWS does.
